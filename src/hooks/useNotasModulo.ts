@@ -93,21 +93,44 @@ export function useNotasModulo(tabela: TabelaModulo) {
       // coluna de tabela relacionada, que tem comportamento inconsistente
       // dependendo da versão/configuração do PostgREST.
       const colunaMatricula = `matriculado_${tabela.replace("notas_", "")}`;
-      const { data: alunosDaTurma, error: erroAlunos } = await supabase
-        .from("profiles")
-        .select("id")
-        .eq("turma_id", turmaAtualId)
-        .eq(colunaMatricula, true);
+      let ids: string[] = [];
 
-      if (obsoleta()) return;
-      if (erroAlunos) {
-        setError(erroAlunos.message);
-        setRows([]);
-        setLoading(false);
-        return;
+      if (!usarEmbedDeProfiles) {
+        // ALUNO com ranking público: a tabela `profiles` só devolve a linha
+        // dele mesmo (migration_38), então a lista da turma vem de uma função
+        // dedicada (migration_44) que devolve só id/nome/matrícula/flags.
+        const { data: lista, error: erroLista } = await supabase.rpc("alunos_turma_ranking_publico", {
+          p_turma_id: turmaAtualId,
+        });
+        if (obsoleta()) return;
+        if (erroLista) {
+          setError(erroLista.message);
+          setRows([]);
+          setLoading(false);
+          return;
+        }
+        ids = (lista ?? []).filter((a: any) => a[colunaMatricula] === true).map((a: any) => a.id);
+      } else {
+        // Busca primeiro os IDs dos alunos da turma (query simples e
+        // confiável), depois filtra as notas por esses IDs — evita depender
+        // de filtro por coluna de tabela relacionada, que tem comportamento
+        // inconsistente dependendo da versão/configuração do PostgREST.
+        const { data: alunosDaTurma, error: erroAlunos } = await supabase
+          .from("profiles")
+          .select("id")
+          .eq("turma_id", turmaAtualId)
+          .eq(colunaMatricula, true);
+
+        if (obsoleta()) return;
+        if (erroAlunos) {
+          setError(erroAlunos.message);
+          setRows([]);
+          setLoading(false);
+          return;
+        }
+        ids = (alunosDaTurma ?? []).map((a) => a.id);
       }
 
-      const ids = (alunosDaTurma ?? []).map((a) => a.id);
       if (ids.length === 0) {
         setRows([]);
         setLoading(false);
@@ -130,7 +153,7 @@ export function useNotasModulo(tabela: TabelaModulo) {
       // Aluno vendo a turma inteira via ranking público: busca nome/matrícula
       // de todo mundo pela função dedicada (só esses 2 campos, nunca a ficha
       // completa — ver migration_38).
-      const { data: nomes, error: erroNomes } = await supabase.rpc("nomes_turma_ranking_publico", {
+      const { data: nomes, error: erroNomes } = await supabase.rpc("alunos_turma_ranking_publico", {
         p_turma_id: turmaAtualId,
       });
       if (obsoleta()) return;
