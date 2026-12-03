@@ -105,6 +105,27 @@ function paraTexto(vc: number[]) {
 // novo sozinha em caso de 429.
 const PAUSA_ENTRE_ARQUIVOS_MS = 20000;
 
+// ---- Conferência "a disciplina do PDF é a que foi selecionada?" ----
+const SEM_VALOR = new Set(["de", "da", "do", "das", "dos", "e", "i", "ii", "iii", "iv", "v", "cfo", "pdf", "diario", "classe", "copia"]);
+function tokensDisciplina(txt: string): Set<string> {
+  const t = String(txt ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .split(" ")
+    .filter((w) => w.length > 1 && !SEM_VALOR.has(w) && !/^\d+$/.test(w));
+  return new Set(t);
+}
+function similaridade(a: string, b: string): number {
+  const A = tokensDisciplina(a);
+  const B = tokensDisciplina(b);
+  if (A.size === 0 || B.size === 0) return 0;
+  let comuns = 0;
+  A.forEach((w) => B.has(w) && comuns++);
+  return comuns / Math.min(A.size, B.size);
+}
+
 function lerArquivoComoBase64(arquivo: File): Promise<string> {
   return new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
@@ -125,6 +146,7 @@ export function ImportarDiarioPdf({ tabela, listaMaterias, salvarNota, onImporta
   const [erro, setErro] = useState<string | null>(null);
   const [alunosExtraidos, setAlunosExtraidos] = useState<AlunoExtraido[]>([]);
   const [alunosDaTurma, setAlunosDaTurma] = useState<AlunoOpcao[]>([]);
+  const [avisosDisciplina, setAvisosDisciplina] = useState<string[]>([]);
   const [errosSalvamento, setErrosSalvamento] = useState<{ nome: string; erro: string }[]>([]);
 
   function resetar() {
@@ -132,6 +154,7 @@ export function ImportarDiarioPdf({ tabela, listaMaterias, salvarNota, onImporta
     setArquivos([]);
     setErro(null);
     setAlunosExtraidos([]);
+    setAvisosDisciplina([]);
     setErrosSalvamento([]);
     setProgresso(null);
   }
@@ -153,6 +176,7 @@ export function ImportarDiarioPdf({ tabela, listaMaterias, salvarNota, onImporta
     // pelotão), e chamar a API da Mistral em paralelo só aumenta a chance de
     // bater no limite de requisições por minuto do plano gratuito.
     const todosAlunosExtraidos: AlunoExtraido[] = [];
+    const avisos: string[] = [];
     let alunosDaTurmaRecebidos: AlunoOpcao[] = [];
 
     for (let i = 0; i < arquivos.length; i++) {
@@ -180,6 +204,23 @@ export function ImportarDiarioPdf({ tabela, listaMaterias, salvarNota, onImporta
           return;
         }
 
+        // Confere se o PDF é mesmo da disciplina escolhida (evita lançar o diário de uma
+        // matéria como se fosse de outra — o upsert sobrescreveria as notas da errada).
+        const discPdf = (data as any).disciplina_no_documento as string | null | undefined;
+        if (discPdf && similaridade(discPdf, materia) < 0.5) {
+          avisos.push(`"${arquivos[i].name}": o cabeçalho do PDF diz "${discPdf}", mas você selecionou "${materia}".`);
+        } else if (!discPdf) {
+          const nomeArq = arquivos[i].name;
+          const escolhida = similaridade(nomeArq, materia);
+          const melhor = listaMaterias
+            .filter((m) => m !== materia)
+            .map((m) => ({ m, s: similaridade(nomeArq, m) }))
+            .sort((x, y) => y.s - x.s)[0];
+          if (melhor && melhor.s >= 0.5 && melhor.s > escolhida) {
+            avisos.push(`"${nomeArq}": o nome do arquivo parece ser de "${melhor.m}", mas você selecionou "${materia}".`);
+          }
+        }
+
         alunosDaTurmaRecebidos = (data as any).alunos_da_turma ?? alunosDaTurmaRecebidos;
         todosAlunosExtraidos.push(...prepararAlunos((data as any).alunos ?? [], alunosDaTurmaRecebidos));
       } catch (e: any) {
@@ -199,6 +240,7 @@ export function ImportarDiarioPdf({ tabela, listaMaterias, salvarNota, onImporta
       }
     }
 
+    setAvisosDisciplina(avisos);
     setAlunosExtraidos(todosAlunosExtraidos);
     setAlunosDaTurma(alunosDaTurmaRecebidos);
     setProcessando(false);
@@ -229,6 +271,17 @@ export function ImportarDiarioPdf({ tabela, listaMaterias, salvarNota, onImporta
         description: "Selecione manualmente o aluno correto para cada linha em amarelo antes de confirmar.",
         variant: "destructive",
       });
+      return;
+    }
+
+    if (
+      avisosDisciplina.length > 0 &&
+      !window.confirm(
+        "ATENÇÃO — possível disciplina errada:\n\n" +
+          avisosDisciplina.join("\n") +
+          "\n\nSe confirmar, as notas de \"" + materia + "\" desses alunos serão SOBRESCRITAS. Deseja continuar mesmo assim?"
+      )
+    ) {
       return;
     }
 
@@ -352,6 +405,17 @@ export function ImportarDiarioPdf({ tabela, listaMaterias, salvarNota, onImporta
                 cadastrado; escolha manualmente. Use o lápis para trocar o aluno de uma linha e a
                 lixeira para tirar uma nota desta importação.
               </p>
+              {avisosDisciplina.length > 0 && (
+                <div className="rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">
+                  <strong>Atenção: possível disciplina errada.</strong>
+                  <ul className="mt-1 list-disc pl-5">
+                    {avisosDisciplina.map((v) => (
+                      <li key={v}>{v}</li>
+                    ))}
+                  </ul>
+                  <p className="mt-1">Confirmar sobrescreve as notas de {materia}. Se estiver errado, cancele e escolha a disciplina correta.</p>
+                </div>
+              )}
               <div className="overflow-x-auto">
                 <Table>
                   <TableHeader>

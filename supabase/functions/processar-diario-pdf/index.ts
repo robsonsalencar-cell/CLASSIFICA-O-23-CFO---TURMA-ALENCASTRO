@@ -351,6 +351,7 @@ ${listaNomes}
 
 Responda SOMENTE em JSON, sem nenhum texto antes ou depois, neste formato exato:
 {
+  "disciplina_no_documento": "NOME DA DISCIPLINA ESCRITO NO CABEÇALHO DO DIÁRIO (campo DISCIPLINA:)",
   "alunos": [
     { "nome": "NOME EXATO DA LISTA OFICIAL", "vc_lista": [7.5, 2.0], "vf": 10.0 }
   ]
@@ -556,6 +557,8 @@ Regras importantes:
       JSON.stringify({
         alunos: alunosComStatus,
         materia,
+        // disciplina lida no cabeçalho do PDF (a tela avisa se for diferente da escolhida)
+        disciplina_no_documento: typeof extraido.disciplina_no_documento === "string" ? extraido.disciplina_no_documento : null,
         // devolvido também para o admin poder escolher manualmente quando
         // "encontrado" vier false (nome não bateu perfeitamente)
         alunos_da_turma: alunosDaTurma ?? [],
