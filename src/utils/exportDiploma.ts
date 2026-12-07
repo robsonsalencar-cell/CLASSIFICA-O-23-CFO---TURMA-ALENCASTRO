@@ -50,6 +50,9 @@ const BRASAO_APMCV_MARCA_DAGUA_URL = "/brasao-apmcv-marca-dagua.png";
 const SELO_REPUBLICA_URL = "/selo-republica-federativa.jpg";
 const COR_VERMELHA = "FF0000";
 const PLACEHOLDER = "______";
+// Valores do registro do diploma (preenchidos automaticamente): negrito + cor
+// escura. Para mudar a cor, troque só esta constante (hex sem #).
+const COR_REGISTRO = "1F3864";
 const NOTA_TCC_PADRAO = "9,00 (nove)";
 
 const FONTE_TITULO = "Algerian";
@@ -114,6 +117,16 @@ export interface DadosExportacaoDiploma {
   responsavelNome: string;
   responsavelPosto: string;
   dataEmissao: string; // já formatada por extenso
+  // Registro do diploma (Academia + apostilamento DEIP/PMMT). Se ausente, os
+  // campos saem em vermelho (______) para preencher à mão.
+  registro?: RegistroDiploma | null;
+}
+
+export interface RegistroDiploma {
+  numero: string; // matrícula da Academia, ex: 2025.2301.1
+  folha: number; // posição alfabética entre os concluintes
+  ano: number; // ano de conclusão da turma
+  processo: string; // ex: "001"
 }
 
 function nomeArquivo(dados: DadosExportacaoDiploma, extensao: "docx" | "pdf" = "docx") {
@@ -142,7 +155,24 @@ function vermelho(valor: string | null, opts: { size: number; font?: string }): 
 
 const SEM_BORDA = TableBorders.NONE;
 
+/** Texto de um campo de registro: preenchido (negrito + cor) ou ______ em vermelho. */
+function campoRegistro(valor: string | null): TextRun {
+  return valor
+    ? new TextRun({ text: valor, font: FONTE_VERSO, size: 22, bold: true, color: COR_REGISTRO })
+    : new TextRun({ text: PLACEHOLDER, font: FONTE_VERSO, size: 22, color: COR_VERMELHA });
+}
+
 export async function exportarDiplomaWord(dados: DadosExportacaoDiploma, formato: "docx" | "pdf" = "docx") {
+  const blob = await gerarDiplomaDocxBlob(dados);
+  if (formato === "pdf") {
+    downloadBlob(await docxBlobParaPdfBlob(blob), nomeArquivo(dados, "pdf"));
+  } else {
+    downloadBlob(blob, nomeArquivo(dados));
+  }
+}
+
+/** Gera o .docx do diploma (sem baixar) — usado no diploma individual e no lote (.zip). */
+export async function gerarDiplomaDocxBlob(dados: DadosExportacaoDiploma): Promise<Blob> {
   const [brasaoMt, brasaoPmmt, brasaoApmcv, seloRepublica] = await Promise.all([
     carregarImagemBrasao(BRASAO_MT_URL),
     carregarImagemBrasao(BRASAO_PMMT_URL),
@@ -150,6 +180,19 @@ export async function exportarDiplomaWord(dados: DadosExportacaoDiploma, formato
     carregarImagemBrasao(SELO_REPUBLICA_URL),
   ]);
   const natural = separarNaturalidade(dados.naturalidade);
+  const reg = dados.registro ?? null;
+  const regAcademia = {
+    numero: reg ? reg.numero : null,
+    livro: reg ? "01" : null,
+    folha: reg ? String(reg.folha) : null,
+    processo: reg ? `${reg.processo}/${reg.ano}` : null,
+  };
+  const regDeip = {
+    numero: reg ? `${reg.numero}-B` : null,
+    livro: reg ? "01-B" : null,
+    folha: reg ? `${reg.folha}-B` : null,
+    processo: reg ? `${reg.processo}-B/${reg.ano}` : null,
+  };
 
   // As 3 imagens da frente (brasão de MT à esquerda, brasão da PMMT à
   // direita, e o brasão grande da APMCV como marca d'água atrás do corpo do
@@ -318,13 +361,13 @@ export async function exportarDiplomaWord(dados: DadosExportacaoDiploma, formato
     new Paragraph({
       children: [
         new TextRun({ text: "Diploma registrado sob o nº ", font: FONTE_VERSO, size: 22 }),
-        new TextRun({ text: PLACEHOLDER, font: FONTE_VERSO, size: 22, color: COR_VERMELHA }),
+        campoRegistro(regAcademia.numero),
         new TextRun({ text: ", do Livro nº ", font: FONTE_VERSO, size: 22 }),
-        new TextRun({ text: PLACEHOLDER, font: FONTE_VERSO, size: 22, color: COR_VERMELHA }),
+        campoRegistro(regAcademia.livro),
         new TextRun({ text: ", folha nº ", font: FONTE_VERSO, size: 22 }),
-        new TextRun({ text: PLACEHOLDER, font: FONTE_VERSO, size: 22, color: COR_VERMELHA }),
+        campoRegistro(regAcademia.folha),
         new TextRun({ text: ". Processo nº ", font: FONTE_VERSO, size: 22 }),
-        new TextRun({ text: PLACEHOLDER, font: FONTE_VERSO, size: 22, color: COR_VERMELHA }),
+        campoRegistro(regAcademia.processo),
         new TextRun({ text: ".", font: FONTE_VERSO, size: 22 }),
       ],
     }),
@@ -346,13 +389,13 @@ export async function exportarDiplomaWord(dados: DadosExportacaoDiploma, formato
     new Paragraph({
       children: [
         new TextRun({ text: "Registro de Apostilamento sob nº ", font: FONTE_VERSO, size: 22 }),
-        new TextRun({ text: PLACEHOLDER, font: FONTE_VERSO, size: 22, color: COR_VERMELHA }),
+        campoRegistro(regDeip.numero),
         new TextRun({ text: ", do Livro nº ", font: FONTE_VERSO, size: 22 }),
-        new TextRun({ text: PLACEHOLDER, font: FONTE_VERSO, size: 22, color: COR_VERMELHA }),
+        campoRegistro(regDeip.livro),
         new TextRun({ text: ", folha nº ", font: FONTE_VERSO, size: 22 }),
-        new TextRun({ text: PLACEHOLDER, font: FONTE_VERSO, size: 22, color: COR_VERMELHA }),
+        campoRegistro(regDeip.folha),
         new TextRun({ text: ". Processo nº ", font: FONTE_VERSO, size: 22 }),
-        new TextRun({ text: PLACEHOLDER, font: FONTE_VERSO, size: 22, color: COR_VERMELHA }),
+        campoRegistro(regDeip.processo),
         new TextRun({ text: ".", font: FONTE_VERSO, size: 22 }),
       ],
     }),
@@ -496,10 +539,7 @@ export async function exportarDiplomaWord(dados: DadosExportacaoDiploma, formato
     ],
   });
 
-  const blob = await docxParaBlob(doc);
-  if (formato === "pdf") {
-    downloadBlob(await docxBlobParaPdfBlob(blob), nomeArquivo(dados, "pdf"));
-  } else {
-    downloadBlob(blob, nomeArquivo(dados));
-  }
+  return docxParaBlob(doc);
 }
+
+export { nomeArquivo as nomeArquivoDiploma, downloadBlob as baixarBlobDiploma };

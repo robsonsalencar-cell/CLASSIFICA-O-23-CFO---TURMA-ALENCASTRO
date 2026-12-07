@@ -21,7 +21,8 @@ import {
   montarDisciplinasHistorico,
   DadosExportacaoHistorico,
 } from "@/utils/exportHistorico";
-import { exportarDiplomaWord, DadosExportacaoDiploma } from "@/utils/exportDiploma";
+import { exportarDiplomaWord } from "@/utils/exportDiploma";
+import { buscarRegistrosDiplomaTurma, montarDadosDiploma } from "@/utils/registroDiploma";
 import { buscarRankingParaAta } from "@/utils/rankingParaAta";
 import { formatarRgPm } from "@/utils/formatadores";
 import { useDadosBiograficosAluno } from "@/hooks/useDadosBiograficosAluno";
@@ -242,54 +243,45 @@ export function StudentDetailsModal({
     const alunoId = (student as AlunoModulo).aluno_id;
     setGerandoDiploma(true);
     try {
-      // Busca o aluno primeiro para saber a turma dele, e só então busca a
-      // comissão de Classificação Geral DAQUELA turma — buscar em paralelo
-      // "a comissão mais recente entre todas as turmas" (sem filtro de
-      // turma_id) pegava a data de conclusão de outra turma sempre que ela
-      // não fosse a última comissão criada no sistema, deixando a data de
-      // conclusão do Diploma em branco por engano.
-      const { data: bio } = await supabase
-        .from("profiles")
-        .select(
-          "nome_completo, filiacao_pai, filiacao_mae, rg_pm, data_nascimento, naturalidade, tema_tcc, data_apresentacao_tcc, turma_id"
-        )
-        .eq("id", alunoId)
-        .single();
-      if (!bio) {
+      // Registro do diploma (nº, livro, folha, processo): calculado e gravado
+      // por turma, na ordem alfabética dos concluintes. Sem matrícula da
+      // Academia o diploma NÃO é gerado (bloqueado com aviso).
+      if (!config.id) {
+        toast({ title: "Turma não identificada", variant: "destructive" });
+        return;
+      }
+      const { registros, erro } = await buscarRegistrosDiplomaTurma(config.id);
+      if (erro) {
+        toast({ title: "Não foi possível calcular o registro do diploma", description: erro, variant: "destructive" });
+        return;
+      }
+      const reg = registros.find((r) => r.alunoId === alunoId);
+      if (!reg) {
+        toast({
+          title: "Aluno fora da relação de concluintes",
+          description: "O aluno precisa estar matriculado nos 3 módulos e sem desligamento para ter registro de diploma.",
+          variant: "destructive",
+        });
+        return;
+      }
+      if (!reg.matricula) {
+        toast({
+          title: "Aluno sem matrícula da Academia",
+          description: `Cadastre a matrícula de ${reg.nome} (ex: 2025.2301.1) antes de gerar o diploma — ela é o número de registro.`,
+          variant: "destructive",
+        });
+        return;
+      }
+      const dados = await montarDadosDiploma(alunoId, config, {
+        numero: reg.numero,
+        folha: reg.folha,
+        ano: reg.ano,
+        processo: reg.processo,
+      });
+      if (!dados) {
         toast({ title: "Não foi possível carregar os dados do aluno", variant: "destructive" });
         return;
       }
-      const { data: comissaoGeral } = await supabase
-        .from("comissoes_encerramento")
-        .select("data_reuniao")
-        .eq("tipo_ata", "ata_classificacao_geral")
-        .eq("turma_id", bio.turma_id)
-        .order("criado_em", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      const dataConclusao = comissaoGeral?.data_reuniao
-        ? dataPorExtenso(new Date(comissaoGeral.data_reuniao + "T00:00:00"))
-        : null;
-      const dados: DadosExportacaoDiploma = {
-        nomeAluno: bio.nome_completo,
-        filiacaoPai: bio.filiacao_pai,
-        filiacaoMae: bio.filiacao_mae,
-        rgPm: formatarRgPm(bio.rg_pm),
-        dataNascimento: bio.data_nascimento
-          ? new Date(bio.data_nascimento).toLocaleDateString("pt-BR", { timeZone: "UTC" })
-          : null,
-        naturalidade: bio.naturalidade,
-        temaTcc: bio.tema_tcc,
-        dataApresentacaoTcc: bio.data_apresentacao_tcc
-          ? dataPorExtenso(new Date(bio.data_apresentacao_tcc + "T00:00:00"))
-          : null,
-        dataConclusaoCurso: dataConclusao,
-        comandanteNome: config.comandante_apmcv_nome,
-        comandantePosto: config.comandante_apmcv_posto,
-        responsavelNome: config.responsavel_assinatura_nome,
-        responsavelPosto: config.responsavel_assinatura_posto,
-        dataEmissao: dataPorExtenso(new Date()),
-      };
       await exportarDiplomaWord(dados, formato);
     } finally {
       setGerandoDiploma(false);

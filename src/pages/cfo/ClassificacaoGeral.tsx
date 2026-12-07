@@ -18,6 +18,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useConfiguracaoTurma, useTurma, rotuloUltimosColocados } from "@/contexts/TurmaContext";
 import { supabase } from "@/lib/supabaseClient";
 import { useTemaModulo } from "@/hooks/useTemaModulo";
+import { GerarDiplomasTurma } from "@/components/dashboard/GerarDiplomasTurma";
 import { ResumoIndividualModulo } from "@/components/dashboard/ResumoIndividualModulo";
 
 import { Users, Target, TrendingUp, TrendingDown, Award, AlertTriangle, BookOpen, Loader2 } from "lucide-react";
@@ -469,6 +470,12 @@ const ClassificacaoGeral = () => {
             </div>
           </div>
         </section>
+
+        {isAdmin && !emVisaoDeAluno && (
+          <section>
+            <GerarDiplomasTurma />
+          </section>
+        )}
 
         <section ref={rankingRef}>
           <RankingTable students={students} onStudentClick={handleStudentClick as any} kpis={kpis as any} podeExportar={isAdmin} />
