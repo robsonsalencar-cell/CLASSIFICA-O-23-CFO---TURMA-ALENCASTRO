@@ -21,6 +21,7 @@ import {
   montarDisciplinasHistorico,
   DadosExportacaoHistorico,
 } from "@/utils/exportHistorico";
+import { usePermissoesTurma } from "@/hooks/usePermissoesTurma";
 import { exportarDiplomaWord } from "@/utils/exportDiploma";
 import { buscarRegistrosDiplomaTurma, montarDadosDiploma } from "@/utils/registroDiploma";
 import { buscarRankingParaAta } from "@/utils/rankingParaAta";
@@ -61,6 +62,8 @@ export function StudentDetailsModal({
   const { config } = useConfiguracaoTurma();
   const { atribuirNumeroRegistroHistorico } = useTurma();
   const { profile } = useAuth();
+  // Diploma só para quem está autorizado a editar a turma (mesma regra do banco).
+  const { podeEditarNotas: podeGerarDiploma } = usePermissoesTurma(config.id ?? null);
   const [boletimDialogAberto, setBoletimDialogAberto] = useState(false);
   const [boletimFormato, setBoletimFormato] = useState<"pdf" | "word" | null>(null);
   const [boletimInicio, setBoletimInicio] = useState("");
@@ -332,7 +335,7 @@ export function StudentDetailsModal({
                   </DropdownMenuContent>
                 </DropdownMenu>
               )}
-              {isAdmin && daGeral && (
+              {isAdmin && daGeral && podeGerarDiploma && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild disabled={gerandoDiploma}>
                     <Button variant="outline" size="sm" disabled={gerandoDiploma}>
