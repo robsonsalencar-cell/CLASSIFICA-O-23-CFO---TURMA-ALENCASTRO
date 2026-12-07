@@ -4,7 +4,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Loader2, FileText } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
-import { useConfiguracaoTurma } from "@/contexts/TurmaContext";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { supabase } from "@/lib/supabaseClient";
+import { useConfiguracaoTurma, useTurma } from "@/contexts/TurmaContext";
 import { gerarDiplomaDocxBlob, nomeArquivoDiploma, baixarBlobDiploma } from "@/utils/exportDiploma";
 import { buscarRegistrosDiplomaTurma, montarDadosDiploma } from "@/utils/registroDiploma";
 
@@ -16,8 +19,33 @@ import { buscarRegistrosDiplomaTurma, montarDadosDiploma } from "@/utils/registr
  */
 export function GerarDiplomasTurma() {
   const { config } = useConfiguracaoTurma();
+  const { refetch } = useTurma();
+  const turmaCfg = config as any;
+  const [ano, setAno] = useState<string>(String(turmaCfg.ano_registro_diploma ?? new Date().getFullYear()));
+  const [processo, setProcesso] = useState<string>(String(turmaCfg.processo_registro_diploma ?? "001"));
+  const [salvandoCfg, setSalvandoCfg] = useState(false);
   const [gerando, setGerando] = useState(false);
   const [progresso, setProgresso] = useState("");
+
+  async function salvarConfig() {
+    const anoNum = parseInt(ano, 10);
+    if (!config.id || !Number.isFinite(anoNum) || anoNum < 2000 || anoNum > 2100 || !processo.trim()) {
+      toast({ title: "Informe um ano válido (ex: 2026) e o número do processo (ex: 001)", variant: "destructive" });
+      return;
+    }
+    setSalvandoCfg(true);
+    const { error } = await supabase
+      .from("turmas")
+      .update({ ano_registro_diploma: anoNum, processo_registro_diploma: processo.trim() })
+      .eq("id", config.id);
+    setSalvandoCfg(false);
+    if (error) {
+      toast({ title: "Não foi possível salvar", description: error.message, variant: "destructive" });
+      return;
+    }
+    await refetch();
+    toast({ title: "Ano e processo salvos para esta turma" });
+  }
 
   async function gerar(forcarFolhas: boolean) {
     if (!config.id) return;
@@ -97,6 +125,22 @@ export function GerarDiplomasTurma() {
         <Button variant="outline" size="sm" onClick={() => gerar(true)} disabled={gerando}>
           Recalcular folhas e gerar
         </Button>
+        <div className="w-full flex flex-wrap items-end gap-3 border-t pt-3">
+          <div>
+            <Label className="text-xs">Ano de conclusão (processo)</Label>
+            <Input className="w-28" value={ano} onChange={(e) => setAno(e.target.value)} inputMode="numeric" />
+          </div>
+          <div>
+            <Label className="text-xs">Nº do processo</Label>
+            <Input className="w-28" value={processo} onChange={(e) => setProcesso(e.target.value)} />
+          </div>
+          <Button variant="outline" size="sm" onClick={salvarConfig} disabled={salvandoCfg}>
+            {salvandoCfg ? "Salvando..." : "Salvar"}
+          </Button>
+          <p className="text-xs text-muted-foreground">
+            Sai assim: Processo nº {processo || "001"}/{ano || "ano"} (Academia) e {processo || "001"}-B/{ano || "ano"} (DEIP).
+          </p>
+        </div>
       </CardContent>
     </Card>
   );
