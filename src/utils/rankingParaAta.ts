@@ -39,9 +39,22 @@ async function mediaPorAluno(
     .eq("turma_id", turmaId);
 
   const idsDaTurma = (perfis ?? []).map((p: any) => p.id);
-  const { data: notas } = idsDaTurma.length > 0
-    ? await supabase.from(tabela).select("aluno_id, materia, nota_final").in("aluno_id", idsDaTurma)
-    : { data: [] as NotaRow[] };
+  // PostgREST limita a 1000 linhas por consulta: busca em páginas para não perder
+  // as últimas matérias (ex.: "Tiro Policial") em turmas grandes.
+  const notasPaginadas: NotaRow[] = [];
+  if (idsDaTurma.length > 0) {
+    for (let inicio = 0; ; inicio += 1000) {
+      const { data: pagina } = await supabase
+        .from(tabela)
+        .select("aluno_id, materia, nota_final")
+        .in("aluno_id", idsDaTurma)
+        .order("id", { ascending: true })
+        .range(inicio, inicio + 999);
+      notasPaginadas.push(...((pagina ?? []) as NotaRow[]));
+      if (!pagina || pagina.length < 1000) break;
+    }
+  }
+  const notas = notasPaginadas;
 
   const perfisPorId = new Map<string, PerfilRow>((perfis ?? []).map((p: any) => [p.id, p]));
   // Map por matéria (não array) — protege contra dobrar a nota na média se

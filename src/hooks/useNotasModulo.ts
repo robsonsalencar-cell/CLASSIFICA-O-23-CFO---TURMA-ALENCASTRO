@@ -139,8 +139,26 @@ export function useNotasModulo(tabela: TabelaModulo) {
       query = query.in("aluno_id", ids);
     }
 
-    const { data, error } = await query.order("materia", { ascending: true });
-    if (obsoleta()) return;
+    // O Supabase/PostgREST devolve no MÁXIMO 1000 linhas por consulta (sem avisar).
+    // Uma turma de 67 alunos com 15+ matérias já passa disso e as últimas matérias
+    // (em ordem alfabética, ex.: "Tiro Policial") sumiam. Por isso busca em páginas.
+    const TAM_PAGINA = 1000;
+    const todas: any[] = [];
+    let error: { message: string } | null = null;
+    for (let inicio = 0; ; inicio += TAM_PAGINA) {
+      const { data: pagina, error: erroPagina } = await query
+        .order("materia", { ascending: true })
+        .order("id", { ascending: true })
+        .range(inicio, inicio + TAM_PAGINA - 1);
+      if (obsoleta()) return;
+      if (erroPagina) {
+        error = erroPagina;
+        break;
+      }
+      todas.push(...(pagina ?? []));
+      if (!pagina || pagina.length < TAM_PAGINA) break;
+    }
+    const data = todas;
 
     if (error) {
       setError(error.message);
