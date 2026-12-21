@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Loader2, FileText } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
-import { usePermissoesTurma } from "@/hooks/usePermissoesTurma";
+import { usePodeGerarDiploma } from "@/hooks/usePermissoesTurma";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/lib/supabaseClient";
@@ -21,7 +21,7 @@ import { buscarRegistrosDiplomaTurma, montarDadosDiploma } from "@/utils/registr
 export function GerarDiplomasTurma() {
   const { config } = useConfiguracaoTurma();
   const { refetch } = useTurma();
-  const { podeEditarNotas } = usePermissoesTurma(config.id ?? null);
+  const podeGerarDiploma = usePodeGerarDiploma(config.id ?? null);
   const turmaCfg = config as any;
   const [ano, setAno] = useState<string>(String(turmaCfg.ano_registro_diploma ?? new Date().getFullYear()));
   const [processo, setProcesso] = useState<string>(String(turmaCfg.processo_registro_diploma ?? "001"));
@@ -36,10 +36,11 @@ export function GerarDiplomasTurma() {
       return;
     }
     setSalvandoCfg(true);
-    const { error } = await supabase
-      .from("turmas")
-      .update({ ano_registro_diploma: anoNum, processo_registro_diploma: processo.trim() })
-      .eq("id", config.id);
+    const { error } = await supabase.rpc("salvar_config_diploma", {
+      p_turma_id: config.id,
+      p_ano: anoNum,
+      p_processo: processo.trim(),
+    });
     setSalvandoCfg(false);
     if (error) {
       toast({ title: "Não foi possível salvar", description: error.message, variant: "destructive" });
@@ -111,7 +112,7 @@ export function GerarDiplomasTurma() {
   }
 
   // Só quem está autorizado a editar esta turma (mesma regra do banco) vê esta área.
-  if (!podeEditarNotas) return null;
+  if (!podeGerarDiploma) return null;
 
   return (
     <Card>

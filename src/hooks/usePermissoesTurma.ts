@@ -6,6 +6,19 @@ import { useTurma } from "@/contexts/TurmaContext";
  * pode_editar_turma()/pode_configurar_turma() do banco — a autoridade real
  * sempre é a RLS/RPC do Postgres, isso aqui nunca é a única trava.
  */
+/**
+ * Diploma: desenvolvedor e admin institucional sempre; admin só da PRÓPRIA turma
+ * (inclusive finalizada — gerar diploma não altera notas). Espelha
+ * pode_gerar_diploma_turma() do banco.
+ */
+export function usePodeGerarDiploma(turmaId: string | null): boolean {
+  const { profile } = useAuth();
+  if (!profile || !turmaId) return false;
+  if (profile.role === "desenvolvedor" || profile.role === "admin_institucional") return true;
+  if (profile.role === "admin") return profile.turma_id === turmaId;
+  return false;
+}
+
 export function usePermissoesTurma(turmaId: string | null) {
   const { profile } = useAuth();
   const { turmas } = useTurma();
