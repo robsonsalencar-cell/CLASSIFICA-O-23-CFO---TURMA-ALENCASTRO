@@ -24,6 +24,7 @@ import NotFound from "@/pages/NotFound";
 import ClassificacaoGeral from "@/pages/cfo/ClassificacaoGeral";
 import Cfo1 from "@/pages/cfo/Cfo1";
 import Cfo2 from "@/pages/cfo/Cfo2";
+import { SomenteCfo } from "@/components/auth/SomenteCfo";
 import Cfo3 from "@/pages/cfo/Cfo3";
 import VisitanteRanking from "@/pages/visitante/VisitanteRanking";
 
@@ -71,7 +72,9 @@ const App = () => (
               element={
                 <ProtectedRoute>
                   <AppShell>
-                    <ClassificacaoGeral />
+                    <SomenteCfo>
+                      <ClassificacaoGeral />
+                    </SomenteCfo>
                   </AppShell>
                 </ProtectedRoute>
               }
@@ -91,7 +94,9 @@ const App = () => (
               element={
                 <ProtectedRoute>
                   <AppShell>
-                    <Cfo2 />
+                    <SomenteCfo>
+                      <Cfo2 />
+                    </SomenteCfo>
                   </AppShell>
                 </ProtectedRoute>
               }
@@ -101,7 +106,9 @@ const App = () => (
               element={
                 <ProtectedRoute>
                   <AppShell>
-                    <Cfo3 />
+                    <SomenteCfo>
+                      <Cfo3 />
+                    </SomenteCfo>
                   </AppShell>
                 </ProtectedRoute>
               }

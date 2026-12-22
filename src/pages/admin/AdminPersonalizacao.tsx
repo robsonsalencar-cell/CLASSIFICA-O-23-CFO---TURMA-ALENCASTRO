@@ -85,6 +85,7 @@ export function AdminPersonalizacao() {
 
   const [novaTurmaNome, setNovaTurmaNome] = useState("");
   const [novaTurmaSubtitulo, setNovaTurmaSubtitulo] = useState("");
+  const [novoTipoCurso, setNovoTipoCurso] = useState<"cfo" | "caos">("cfo");
   const [criando, setCriando] = useState(false);
 
   async function handleSalvarTexto() {
@@ -227,7 +228,7 @@ export function AdminPersonalizacao() {
       return;
     }
     setCriando(true);
-    const { error, id } = await criarTurma(novaTurmaNome, novaTurmaSubtitulo);
+    const { error, id } = await criarTurma(novaTurmaNome, novaTurmaSubtitulo, novoTipoCurso);
     setCriando(false);
     if (error) {
       toast({ title: "Erro ao criar turma", description: error, variant: "destructive" });
@@ -612,6 +613,17 @@ export function AdminPersonalizacao() {
                 onChange={(e) => setNovaTurmaSubtitulo(e.target.value)}
                 placeholder="ex: Turma Peixinho Dourado"
               />
+            </div>
+            <div className="space-y-1">
+              <Label>Tipo de curso</Label>
+              <select
+                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                value={novoTipoCurso}
+                onChange={(e) => setNovoTipoCurso(e.target.value as "cfo" | "caos")}
+              >
+                <option value="cfo">CFO (CFO I, II, III e Classificação Geral)</option>
+                <option value="caos">CAOS (um módulo só, matéria livre)</option>
+              </select>
             </div>
           </div>
           <div className="flex justify-end">

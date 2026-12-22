@@ -36,7 +36,8 @@ export interface EstatisticasModulo {
  */
 export function useEstatisticasModulo(tabela: TabelaModulo | "geral") {
   const { viewingAsAlunoId } = useAuth();
-  const { turmaAtualId } = useTurma();
+  const { turmaAtualId, turmaAtual } = useTurma();
+  const tipoCurso = turmaAtual?.tipo_curso ?? "cfo";
   const [dados, setDados] = useState<EstatisticasModulo | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -59,6 +60,18 @@ export function useEstatisticasModulo(tabela: TabelaModulo | "geral") {
     // materias_lancadas só deve contar matérias que batem com a lista
     // curricular oficial (evita que grafia divergente no banco infle o
     // numerador além do denominador — ver migration_12.sql).
+    // Turma sem lista oficial de matérias (3º CAOS): vale qualquer matéria já
+    // "fechada" (nota lançada para todos os matriculados do módulo).
+    let materiasOficiais: string[] | null = null;
+    if (tipoCurso === "caos" && tabela !== "geral") {
+      const { data: fechadas } = await supabase.rpc("materias_completas_turma", {
+        p_turma_id: turmaAtualId,
+        p_tabela: tabela,
+      });
+      if (minhaBusca !== buscaAtual.current) return;
+      materiasOficiais = ((fechadas ?? []) as { materia: string }[]).map((r) => r.materia);
+    }
+
     const { data, error } =
       tabela === "geral"
         ? await supabase.rpc("estatisticas_classificacao_geral", {
@@ -72,7 +85,7 @@ export function useEstatisticasModulo(tabela: TabelaModulo | "geral") {
             p_tabela: tabela,
             p_aluno_id: viewingAsAlunoId,
             p_turma_id: turmaAtualId,
-            p_materias_oficiais: MATERIAS_POR_TABELA[tabela],
+            p_materias_oficiais: materiasOficiais ?? MATERIAS_POR_TABELA[tabela],
           });
 
     if (minhaBusca !== buscaAtual.current) return;
@@ -83,7 +96,7 @@ export function useEstatisticasModulo(tabela: TabelaModulo | "geral") {
       setDados((Array.isArray(data) ? data[0] : data) ?? null);
     }
     setLoading(false);
-  }, [tabela, viewingAsAlunoId, turmaAtualId]);
+  }, [tabela, viewingAsAlunoId, turmaAtualId, tipoCurso]);
 
   useEffect(() => {
     fetchDados();

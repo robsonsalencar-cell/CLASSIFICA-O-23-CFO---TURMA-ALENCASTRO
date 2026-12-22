@@ -3,6 +3,7 @@ import { supabase, extrairMensagemErroEdgeFunction } from "@/lib/supabaseClient"
 import { calcularNotaFinalMulti, parseListaVc, paraNumeroSeguro } from "@/config/formulaNotas";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { CampoMateria } from "@/components/admin/CampoMateria";
 import { Label } from "@/components/ui/label";
 import {
   Dialog,
@@ -44,6 +45,8 @@ interface AlunoOpcao {
 interface Props {
   tabela: TabelaModulo;
   listaMaterias: string[];
+  /** 3º CAOS: matéria digitada livremente (sem lista oficial). */
+  materiaLivre?: boolean;
   salvarNota: (params: {
     aluno_id: string;
     materia: string;
@@ -135,7 +138,7 @@ function lerArquivoComoBase64(arquivo: File): Promise<string> {
   });
 }
 
-export function ImportarDiarioPdf({ tabela, listaMaterias, salvarNota, onImportado }: Props) {
+export function ImportarDiarioPdf({ tabela, listaMaterias, materiaLivre, salvarNota, onImportado }: Props) {
   const { turmaAtualId } = useTurma();
   const [aberto, setAberto] = useState(false);
   const [materia, setMateria] = useState("");
@@ -351,20 +354,7 @@ export function ImportarDiarioPdf({ tabela, listaMaterias, salvarNota, onImporta
               </p>
               <div className="space-y-1">
                 <Label>Matéria deste diário</Label>
-                <Select value={materia} onValueChange={setMateria}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Selecione a disciplina" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {[...listaMaterias]
-                      .sort((a, b) => a.localeCompare(b, "pt-BR"))
-                      .map((m) => (
-                        <SelectItem key={m} value={m}>
-                          {m}
-                        </SelectItem>
-                      ))}
-                  </SelectContent>
-                </Select>
+                <CampoMateria value={materia} onChange={setMateria} lista={listaMaterias} livre={materiaLivre} />
               </div>
               <div className="space-y-1">
                 <Label>Arquivo(s) PDF {arquivos.length > 1 && `(${arquivos.length} selecionados)`}</Label>

@@ -28,7 +28,9 @@ import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { LayoutDashboard, ShieldCheck, Trophy, KeyRound, LogOut, Eye, GraduationCap, ScrollText, Lock, Unlock } from "lucide-react";
 
-const modulos = [
+const MODULOS_CAOS = [{ to: "/cfo1", label: "Notas do CAOS", cor: "hsl(210,90%,65%)", dourado: false }];
+
+const modulosCfo = [
   { to: "/cfo1", label: "CFO I", cor: "hsl(210,90%,65%)", dourado: false },
   { to: "/cfo2", label: "CFO II", cor: "hsl(140,70%,50%)", dourado: false },
   { to: "/cfo3", label: "CFO III", cor: "hsl(43,96%,56%)", dourado: false },
@@ -105,7 +107,7 @@ export function AppSidebar() {
           <SidebarGroupLabel>Módulos</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {modulos.map((m) => (
+              {(config.tipo_curso === "caos" ? MODULOS_CAOS : modulosCfo).map((m) => (
                 <SidebarMenuItem key={m.to}>
                   <SidebarMenuButton asChild>
                     <NavLink

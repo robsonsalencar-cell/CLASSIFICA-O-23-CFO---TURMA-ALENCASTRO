@@ -11,6 +11,8 @@ export interface Turma {
   titulo_pagina_geral: string;
   subtitulo_pagina: string;
   ranking_publico: boolean;
+  /** 'cfo' (padrão: CFO I/II/III + Geral) ou 'caos' (um módulo só, matéria livre). */
+  tipo_curso?: "cfo" | "caos";
   ano_letivo_cfo1: string | null;
   ano_letivo_cfo2: string | null;
   ano_letivo_cfo3: string | null;
@@ -33,7 +35,7 @@ interface TurmaContextValue {
   setTurmaAtualId: (id: string) => void;
   loading: boolean;
   refetch: () => Promise<void>;
-  criarTurma: (nome_turma: string, subtitulo_turma: string) => Promise<{ error: string | null; id: string | null }>;
+  criarTurma: (nome_turma: string, subtitulo_turma: string, tipo_curso?: "cfo" | "caos") => Promise<{ error: string | null; id: string | null }>;
   atualizarTurma: (id: string, nome_turma: string, subtitulo_turma: string) => Promise<{ error: string | null }>;
   atualizarTextoCabecalho: (
     id: string,
@@ -77,6 +79,7 @@ const TURMA_PADRAO: Turma = {
   titulo_pagina_geral: "CLASSIFICAÇÃO FINAL – 23º CFO",
   subtitulo_pagina: "Painel de desempenho dos alunos oficiais - Turma Alencastro",
   ranking_publico: false,
+  tipo_curso: "cfo",
   ano_letivo_cfo1: null,
   ano_letivo_cfo2: null,
   ano_letivo_cfo3: null,
@@ -132,10 +135,11 @@ export function TurmaProvider({ children }: { children: ReactNode }) {
     [turmas, turmaAtualId]
   );
 
-  async function criarTurma(nome_turma: string, subtitulo_turma: string) {
+  async function criarTurma(nome_turma: string, subtitulo_turma: string, tipo_curso: "cfo" | "caos" = "cfo") {
+    // Só manda tipo_curso quando não é o padrão (funciona mesmo sem a migration_47).
     const { data, error } = await supabase
       .from("turmas")
-      .insert({ nome_turma, subtitulo_turma })
+      .insert(tipo_curso === "caos" ? { nome_turma, subtitulo_turma, tipo_curso } : { nome_turma, subtitulo_turma })
       .select()
       .single();
     if (!error) await carregar();

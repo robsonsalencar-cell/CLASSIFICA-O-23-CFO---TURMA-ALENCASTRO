@@ -36,8 +36,10 @@ const Cfo1 = () => {
   const emVisaoDeAluno = !isAdmin || Boolean(viewingAsAlunoId);
   const mostrarVisaoCompleta = !emVisaoDeAluno || config.ranking_publico;
 
+  // 3º CAOS (um módulo só, matéria livre): sem lista oficial nem "I" no título.
+  const turmaCaos = config.tipo_curso === "caos";
   const { students, loading, error, refetch, subjectsLaunched, launchedSubjects, allSubjects } =
-    useAlunosModulo("notas_cfo1", MATERIAS_CFO1);
+    useAlunosModulo("notas_cfo1", MATERIAS_CFO1, { materiasLivres: turmaCaos });
 
   // IMPORTANTE: todos os Hooks (useMemo incluído) ficam ANTES de qualquer retorno
   // condicional, mesmo os que só serão usados na visão completa do admin — trocar
@@ -86,7 +88,7 @@ const Cfo1 = () => {
             </div>
           </div>
           <h1 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-bold bg-gradient-to-r from-[hsl(210,90%,70%)] via-[hsl(200,85%,65%)] to-[hsl(195,80%,60%)] bg-clip-text text-transparent mb-3 drop-shadow-[0_0_15px_rgba(100,181,246,0.5)]">
-            {config.titulo_pagina_modulo} I
+            {config.titulo_pagina_modulo}{turmaCaos ? "" : " I"}
           </h1>
           <p className="text-lg md:text-xl font-bold bg-gradient-to-r from-[hsl(210,80%,65%)] via-[hsl(200,75%,60%)] to-[hsl(195,70%,55%)] bg-clip-text text-transparent">
             {config.subtitulo_pagina}
@@ -118,7 +120,7 @@ const Cfo1 = () => {
     return (
       <div className="min-h-screen bg-background tema-cfo1">
         {header}
-        <ResumoIndividualModulo tabela="notas_cfo1" tabelaNotas="notas_cfo1" tituloModulo="CFO I" totalMaterias={allSubjects.length} />
+        <ResumoIndividualModulo tabela="notas_cfo1" tabelaNotas="notas_cfo1" tituloModulo={turmaCaos ? "CAOS" : "CFO I"} totalMaterias={allSubjects.length} />
       </div>
     );
   }
@@ -245,7 +247,9 @@ const Cfo1 = () => {
           <h2 className="text-xl font-semibold mb-6 text-foreground">Progresso das Matérias</h2>
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <LaunchedSubjectsList subjects={launchedSubjects} totalSubjects={allSubjects.length} />
-            <NotLaunchedSubjectsList launchedSubjects={launchedSubjects} allSubjects={allSubjects} totalSubjects={allSubjects.length} />
+            {!turmaCaos && (
+              <NotLaunchedSubjectsList launchedSubjects={launchedSubjects} allSubjects={allSubjects} totalSubjects={allSubjects.length} />
+            )}
           </div>
         </section>
 

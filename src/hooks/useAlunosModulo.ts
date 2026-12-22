@@ -80,7 +80,9 @@ export interface AlunoModulo extends DetailedStudent {
  * (ver src/config/materiasCfoX.ts) — usada só para saber o total de matérias
  * do curso, não para restringir os nomes aceitos.
  */
-export function useAlunosModulo(tabela: TabelaModulo, listaMaterias: string[]) {
+export function useAlunosModulo(tabela: TabelaModulo, listaMaterias: string[], opcoes?: { materiasLivres?: boolean }) {
+  // Matéria livre (ex.: 3º CAOS): não há lista oficial — vale qualquer matéria lançada.
+  const materiasLivres = Boolean(opcoes?.materiasLivres);
   const { rows, loading, error, refetch, salvarNota, excluirNota } = useNotasModulo(tabela);
   // null = ainda não carregou/função não existe no banco ainda (migration_42
   // não aplicada) → não restringe nada, mantém o comportamento antigo.
@@ -103,7 +105,7 @@ export function useAlunosModulo(tabela: TabelaModulo, listaMaterias: string[]) {
       // currículo vigente (ex: uma matéria retirada temporariamente da
       // contabilidade, ou um erro de digitação) inflar ou distorcer a média
       // do aluno. A nota continua salva no banco, só não entra no cálculo.
-      if (!listaMaterias.includes(row.materia)) continue;
+      if (!materiasLivres && !listaMaterias.includes(row.materia)) continue;
 
       if (!porAluno.has(row.aluno_id)) {
         porAluno.set(row.aluno_id, {
@@ -164,13 +166,14 @@ export function useAlunosModulo(tabela: TabelaModulo, listaMaterias: string[]) {
     });
 
     return provisorio;
-  }, [rows, materiasCompletas]);
+  }, [rows, materiasCompletas, materiasLivres, listaMaterias]);
 
   const launchedSubjects = useMemo(() => {
     const set = new Set(rows.filter((r) => r.nota_final !== null).map((r) => r.materia));
+    if (materiasLivres) return Array.from(set).sort((a, b) => a.localeCompare(b, "pt-BR"));
     // só conta como "lançada" se a matéria for uma das oficiais do módulo
     return listaMaterias.filter((m) => set.has(m));
-  }, [rows, listaMaterias]);
+  }, [rows, listaMaterias, materiasLivres]);
 
   return {
     students,
@@ -181,6 +184,6 @@ export function useAlunosModulo(tabela: TabelaModulo, listaMaterias: string[]) {
     excluirNota,
     subjectsLaunched: launchedSubjects.length,
     launchedSubjects,
-    allSubjects: listaMaterias,
+    allSubjects: materiasLivres ? launchedSubjects : listaMaterias,
   };
 }

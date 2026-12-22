@@ -18,6 +18,7 @@ import { Loader2, Save, Trash2, PlusCircle } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { useTurma } from "@/contexts/TurmaContext";
 import { usePermissoesTurma } from "@/hooks/usePermissoesTurma";
+import { CampoMateria } from "@/components/admin/CampoMateria";
 import { ImportarDiarioPdf } from "@/pages/admin/ImportarDiarioPdf";
 import { normalizarNome, compararNomes } from "@/lib/nomes";
 
@@ -30,10 +31,16 @@ interface Props {
   tabela: TabelaModulo;
   tituloModulo: string; // ex: "CFO I"
   listaMaterias: string[]; // lista oficial de disciplinas do módulo
+  /** 3º CAOS: sem lista oficial — a matéria é digitada e as sugestões vêm das já lançadas. */
+  materiasLivres?: boolean;
 }
 
-export function AdminGradesEditor({ tabela, tituloModulo, listaMaterias }: Props) {
+export function AdminGradesEditor({ tabela, tituloModulo, listaMaterias: listaOficial, materiasLivres }: Props) {
   const { rows, loading, error, refetch, salvarNota, excluirNota } = useNotasModulo(tabela);
+  // Matéria livre: as "matérias do módulo" são as que já têm nota lançada.
+  const listaMaterias = materiasLivres
+    ? Array.from(new Set(rows.map((r) => r.materia))).sort((a, b) => a.localeCompare(b, "pt-BR"))
+    : listaOficial;
   const { turmaAtualId } = useTurma();
   const { podeEditarNotas } = usePermissoesTurma(turmaAtualId);
   const [alunos, setAlunos] = useState<AlunoOption[]>([]);
@@ -212,6 +219,7 @@ export function AdminGradesEditor({ tabela, tituloModulo, listaMaterias }: Props
           <ImportarDiarioPdf
             tabela={tabela}
             listaMaterias={listaMaterias}
+            materiaLivre={materiasLivres}
             salvarNota={salvarNota}
             onImportado={(materiaImportada) => {
               refetch();
@@ -239,18 +247,7 @@ export function AdminGradesEditor({ tabela, tituloModulo, listaMaterias }: Props
             </div>
             <div className="md:col-span-2 space-y-1">
               <Label>Matéria</Label>
-              <Select value={novaMateria} onValueChange={setNovaMateria}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Selecione a disciplina" />
-                </SelectTrigger>
-                <SelectContent>
-                  {listaMaterias.map((m) => (
-                    <SelectItem key={m} value={m}>
-                      {m}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <CampoMateria value={novaMateria} onChange={setNovaMateria} lista={listaMaterias} livre={materiasLivres} />
             </div>
             <div className="space-y-1">
               <Label>VC (1 ou mais, separe por vírgula)</Label>
