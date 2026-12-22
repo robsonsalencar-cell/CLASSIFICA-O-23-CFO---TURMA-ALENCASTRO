@@ -138,6 +138,18 @@ function lerArquivoComoBase64(arquivo: File): Promise<string> {
   });
 }
 
+const PALAVRAS_MINUSCULAS = new Set(["de", "da", "do", "das", "dos", "e", "em", "a", "o"]);
+/** "DIREITO PENAL MILITAR" -> "Direito Penal Militar" */
+function formatarNomeMateria(t: string): string {
+  return t
+    .trim()
+    .replace(/\s+/g, " ")
+    .toLowerCase()
+    .split(" ")
+    .map((w, i) => (i > 0 && PALAVRAS_MINUSCULAS.has(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)))
+    .join(" ");
+}
+
 export function ImportarDiarioPdf({ tabela, listaMaterias, materiaLivre, salvarNota, onImportado }: Props) {
   const { turmaAtualId } = useTurma();
   const [aberto, setAberto] = useState(false);
@@ -163,7 +175,9 @@ export function ImportarDiarioPdf({ tabela, listaMaterias, materiaLivre, salvarN
   }
 
   async function handleProcessar() {
-    if (!materia || arquivos.length === 0) {
+    // CAOS (matéria livre): se a matéria ficar em branco, ela é lida do cabeçalho do PDF.
+    const detectarMateria = !!materiaLivre && !materia.trim();
+    if ((!materia && !detectarMateria) || arquivos.length === 0) {
       toast({ title: "Selecione a matéria e ao menos um arquivo PDF", variant: "destructive" });
       return;
     }
@@ -181,6 +195,7 @@ export function ImportarDiarioPdf({ tabela, listaMaterias, materiaLivre, salvarN
     const todosAlunosExtraidos: AlunoExtraido[] = [];
     const avisos: string[] = [];
     let alunosDaTurmaRecebidos: AlunoOpcao[] = [];
+    let materiaEfetiva = materia;
 
     for (let i = 0; i < arquivos.length; i++) {
       setProgresso({ atual: i + 1, total: arquivos.length });
@@ -188,7 +203,7 @@ export function ImportarDiarioPdf({ tabela, listaMaterias, materiaLivre, salvarN
         const base64 = await lerArquivoComoBase64(arquivos[i]);
 
         const { data, error } = await supabase.functions.invoke("processar-diario-pdf", {
-          body: { pdf_base64: base64, materia, turma_id: turmaAtualId, tabela },
+          body: { pdf_base64: base64, materia: materiaEfetiva || "a disciplina indicada no cabeçalho do diário", turma_id: turmaAtualId, tabela },
         });
 
         if (error || (data as any)?.error) {
@@ -210,7 +225,16 @@ export function ImportarDiarioPdf({ tabela, listaMaterias, materiaLivre, salvarN
         // Confere se o PDF é mesmo da disciplina escolhida (evita lançar o diário de uma
         // matéria como se fosse de outra — o upsert sobrescreveria as notas da errada).
         const discPdf = (data as any).disciplina_no_documento as string | null | undefined;
-        if (discPdf && similaridade(discPdf, materia) < 0.5) {
+        if (!materiaEfetiva) {
+          if (!discPdf) {
+            setErro(`Não consegui ler o nome da disciplina no cabeçalho de "${arquivos[i].name}". Digite o nome da matéria no campo e processe de novo.`);
+            setProcessando(false);
+            setProgresso(null);
+            return;
+          }
+          materiaEfetiva = formatarNomeMateria(discPdf);
+          setMateria(materiaEfetiva);
+        } else if (discPdf && similaridade(discPdf, materia) < 0.5) {
           avisos.push(`"${arquivos[i].name}": o cabeçalho do PDF diz "${discPdf}", mas você selecionou "${materia}".`);
         } else if (!discPdf) {
           const nomeArq = arquivos[i].name;
@@ -353,7 +377,7 @@ export function ImportarDiarioPdf({ tabela, listaMaterias, materiaLivre, salvarN
                 te mostra uma prévia editável — nada é gravado até você clicar em "Confirmar".
               </p>
               <div className="space-y-1">
-                <Label>Matéria deste diário</Label>
+                <Label>Matéria deste diário{materiaLivre ? " (opcional — deixe em branco para ler do PDF)" : ""}</Label>
                 <CampoMateria value={materia} onChange={setMateria} lista={listaMaterias} livre={materiaLivre} />
               </div>
               <div className="space-y-1">
